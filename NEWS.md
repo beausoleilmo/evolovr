@@ -2,6 +2,8 @@
 
 - Fonction pour extraire le nom des espèces à statut de la
   [Loi sur les espèces en péril (L.C. 2002, ch. 29)](https://laws-lois.justice.gc.ca/fra/lois/S-15.3/TexteComplet.html)
+- Fonction pour extraire le nom des espèces à statut du Québec et les espèces
+  exotiques envahissantes.
 
 # Changements v 0.1.3
 
