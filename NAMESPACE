@@ -3,6 +3,7 @@
 export(detect_image_types_fast)
 export(discon_duckdb)
 export(download_ebird_hotspots)
+export(extraire_especes_s15_3)
 export(generate_gbif_log)
 export(get_inat_taxon_id)
 export(get_taxon_info)
@@ -39,11 +40,16 @@ importFrom(dbplyr,
   sql
 )
 importFrom(dplyr,
+  across,
   as_tibble,
+  bind_rows,
+  distinct,
   filter,
   inner_join,
   mutate,
+  na_if,
   pull,
+  select,
   tbl
 )
 importFrom(duckdb,duckdb)
@@ -76,8 +82,26 @@ importFrom(sf,
   st_sfc,
   st_transform
 )
+importFrom(stringr,
+  fixed,
+  regex,
+  str_detect,
+  str_extract,
+  str_remove,
+  str_squish,
+  str_trim
+)
+importFrom(tibble,tibble)
 importFrom(tictoc,
   tic,
   toc
 )
 importFrom(utils,globalVariables)
+importFrom(xml2,
+  read_xml,
+  xml_attr,
+  xml_children,
+  xml_find_all,
+  xml_name,
+  xml_text
+)

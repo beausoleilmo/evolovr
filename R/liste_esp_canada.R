@@ -8,7 +8,7 @@
 #' @param source URL ou chemin du XML officiel (S-15.3.xml, Justice Canada).
 #'
 #' @return Un tibble : annexe, statut, groupe, nom_commun, nom_latin, population,
-#'   nom_anglais, population_anglais et nom_anglais_officiel (tel qu'écrit dans la loi).
+#'   nom_anglais.
 #'
 #' @examples
 #' \dontrun{
@@ -23,7 +23,10 @@
 #' @export
 #'
 extraire_especes_s15_3 <- function(
-  source = "https://raw.githubusercontent.com/justicecanada/laws-lois-xml/main/fra/lois/S-15.3.xml"
+  source = paste0(
+    "https://raw.githubusercontent.com/",
+    "justicecanada/laws-lois-xml/main/fra/lois/S-15.3.xml"
+  )
 ) {
   # Retire les caractères invisibles présents dans le XML et normalise les espaces
   nettoyer <- function(x) {
@@ -60,121 +63,16 @@ extraire_especes_s15_3 <- function(
     warning("Entrées non découpées : ", paste(brut[rates], collapse = " ; "))
   }
 
-  # Noms anglais : le XML écrit « Ferret, Black-footed » au lieu de
-  # « Black-footed Ferret », et colle la population à la suite sans séparateur.
-  # Il faut donc connaître les noms de populations pour les détacher.
-  populations_en <- c(
-    "Small-mouthed Salamander dependent",
-    "Westslope",
-    "Southeastern United States / Gulf of Mexico / Caribbean wintering",
-    "Great Lakes ?/ ?St\\. Lawrence \\p{Pd} Canadian Shield",
-    "Southeast Baffin Island \\p{Pd} Cumberland Sound",
-    "Great Lakes \\p{Pd} Western St\\. Lawrence",
-    "Tierra del Fuego and Patagonia wintering",
-    "Great Lakes \\p{Pd} Upper St\\. Lawrence",
-    "Northeastern South America wintering",
-    "Southern Hudson Bay \\p{Pd} James Bay",
-    "Intermountain \\p{Pd} Rocky Mountain",
-    "Northeast Pacific northern resident",
-    "Northeast Pacific southern resident",
-    "Saskatchewan \\p{Pd} Nelson Rivers?",
-    "Lacs des Loups Marins landlocked",
-    "Eastern High Arctic/Baffin Bay",
-    "Jefferson Salamander dependent",
-    "Great Lakes ?/ ?St\\. Lawrence",
-    "Pacific Ocean outside waters",
-    "South Coast British Columbia",
-    "Northeast Pacific transient",
-    "Pacific Ocean inside waters",
-    "Northeast Pacific offshore",
-    "Western Boreal ?/ ?Prairie",
-    "Adirondack / Appalachian",
-    "Atlantic \\p{Pd} Gaspésie",
-    "Lake Utopia large-bodied",
-    "Lake Utopia small-bodied",
-    "Bering-Chukchi-Beaufort",
-    "Eastern North Pacific",
-    "St\\. Lawrence Estuary",
-    "Upper Columbia River",
-    "Upper Kootenay River",
-    "St\\. Lawrence River",
-    "Eastern Hudson Bay",
-    "Great Lakes Plains",
-    "Inner Bay of Fundy",
-    "Northwest Atlantic",
-    "Prairie ?/ ?Boreal",
-    "Upper Fraser River",
-    "Dolphin and Union",
-    "Northern Mountain",
-    "Southern Mountain",
-    "British Columbia",
-    "Cumberland Sound",
-    "Magdalen Islands",
-    "Athabasca River",
-    "Eastern Arctic",
-    "Morrison Creek",
-    "Rocky Mountain",
-    "Western Arctic",
-    "Barren-ground",
-    "Nechako River",
-    "North Pacific",
-    "Pacific Coast",
-    "Pacific Ocean",
-    "Scotian Shelf",
-    "St\\. Lawrence",
-    "Lake Ontario",
-    "Newfoundland",
-    "Appalachian",
-    "Great Lakes",
-    "Non-calling",
-    "Nova Scotia",
-    "Carolinian",
-    "Milk River",
-    "Ungava Bay",
-    "Allegheny",
-    "Eastslope",
-    "Lake Erie",
-    "West Lake",
-    "Atlantic",
-    "Bathurst",
-    "Alberta",
-    "Calling",
-    "Eastern",
-    "Ontario",
-    "Pacific",
-    "Prairie",
-    "Western",
-    "Boreal",
-    "Cultus",
-    "Quebec"
-  )
-  motif_pop <- paste0(
-    "[ ,]+((?:",
-    paste(populations_en, collapse = "|"),
-    ") populations?|Freshwater form)$"
-  )
-
-  anglais <- texte(items, "following-sibling::BilingualItemEn[1]")
-  # Deux entrées répètent le nom latin dans le nom anglais
-  sans_latin <- stringr::str_remove(anglais, " \\([^)]*\\)")
-  pop_en <- stringr::str_match(sans_latin, motif_pop)[, 2]
-  nom_en <- sans_latin |>
-    stringr::str_remove(motif_pop) |>
-    stringr::str_remove(",$") |>
-    # « Lichen, Golden-eye » devient « Golden-eye Lichen »
-    stringr::str_replace("^([^,]+), ([^,]+)$", "\\2 \\1")
-
-  # Signale une population présente en français mais non détachée en anglais
-  a_verifier <- stringr::str_detect(morceaux[, 4], "^population") &
-    is.na(pop_en) &
-    # Exception : la loi ne mentionne pas la population en anglais
-    anglais != "Heron, Pacific Great Blue"
-  if (any(a_verifier, na.rm = TRUE)) {
-    warning(
-      "Population anglaise à ajouter à populations_en : ",
-      paste(anglais[which(a_verifier)], collapse = " ; ")
+  # Noms anglais : « Ferret, Black-footed » devient « Black-footed Ferret ».
+  # Les noms suivis d'une population restent tels qu'écrits dans la loi, car
+  # rien n'y sépare le nom de l'espèce de celui de la population.
+  nom_en <- texte(items, "following-sibling::BilingualItemEn[1]") |>
+    # Deux entrées répètent le nom latin dans le nom anglais
+    stringr::str_remove(" \\([^)]*\\)") |>
+    stringr::str_replace(
+      "^(?!.*population)([^,]+), ([^,]+)$",
+      "\\2 \\1"
     )
-  }
 
   tibble::tibble(
     annexe = annexe,
@@ -183,8 +81,6 @@ extraire_especes_s15_3 <- function(
     nom_commun = dplyr::coalesce(morceaux[, 2], brut),
     nom_latin = morceaux[, 3],
     population = dplyr::na_if(morceaux[, 4], ""),
-    nom_anglais = nom_en,
-    population_anglais = pop_en,
-    nom_anglais_officiel = anglais
+    nom_anglais = nom_en
   )
 }
